@@ -1,0 +1,70 @@
+# Controller-Namen und Gelenke wie in
+# tiago_pro_moveit_config/config/controllers/controllers_pal-pro-gripper_pal-pro-gripper.yaml
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    torso_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    head_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    arm_left_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    arm_right_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    gripper_left_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    gripper_right_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+torso_controller:
+  ros__parameters:
+    joints: [torso_lift_joint]
+    command_interfaces: [position]
+    state_interfaces: [position]
+
+head_controller:
+  ros__parameters:
+    joints: [head_1_joint, head_2_joint]
+    command_interfaces: [position]
+    state_interfaces: [position]
+
+arm_left_controller:
+  ros__parameters:
+    joints:
+      - arm_left_1_joint
+      - arm_left_2_joint
+      - arm_left_3_joint
+      - arm_left_4_joint
+      - arm_left_5_joint
+      - arm_left_6_joint
+      - arm_left_7_joint
+    command_interfaces: [position]
+    state_interfaces: [position]
+
+arm_right_controller:
+  ros__parameters:
+    joints:
+      - arm_right_1_joint
+      - arm_right_2_joint
+      - arm_right_3_joint
+      - arm_right_4_joint
+      - arm_right_5_joint
+      - arm_right_6_joint
+      - arm_right_7_joint
+    command_interfaces: [position]
+    state_interfaces: [position]
+
+gripper_left_controller:
+  ros__parameters:
+    joints: [gripper_left_finger_joint]
+    command_interfaces: [position]
+    state_interfaces: [position]
+
+gripper_right_controller:
+  ros__parameters:
+    joints: [gripper_right_finger_joint]
+    command_interfaces: [position]
+    state_interfaces: [position]
