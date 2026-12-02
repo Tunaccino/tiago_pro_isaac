@@ -2,7 +2,9 @@
 # tiago_pro_moveit_config/config/controllers/controllers_pal-pro-gripper_pal-pro-gripper.yaml
 controller_manager:
   ros__parameters:
-    update_rate: 100  # Hz
+    # Hz, = Isaacs Standard-Physikrate. Isaac kappt höhere Werte auf die Physikrate.
+    # Wird die Physikrate erhöht, diesen Wert mit anheben (docs/isaac_import_checklist.md).
+    update_rate: 60
 
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster

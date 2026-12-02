@@ -1,10 +1,16 @@
-"""TIAGo Pro: MoveIt 2 mit Mock-Hardware (mock_components/GenericSystem).
+"""TIAGo Pro: MoveIt 2 mit Mock-Hardware oder Isaac Sim.
+
+Launch-Argument hardware:
+  mock  (Standard): mock_components/GenericSystem, eigener ros2_control_node.
+  isaac: Isaac Sim startet den Controller Manager selbst und baut den
+         ros2_control-Block aus dem USD. /clock kommt aus Isaac.
 
 Ablauf:
   1. PALs tiago_pro.urdf.xacro auswerten (Standard-Konfiguration).
   2. Alle PAL-<ros2_control>-Blöcke entfernen.
-  3. Eigenen Mock-Block aus urdf/tiago_pro_mock.ros2_control.xacro einsetzen.
-  4. robot_state_publisher, ros2_control_node, Spawner, move_group und PALs RViz starten.
+  3. Nur mock: eigenen Block aus urdf/tiago_pro_mock.ros2_control.xacro einsetzen.
+  4. robot_state_publisher, (nur mock: ros2_control_node), Spawner, move_group
+     und PALs RViz starten. Bei isaac mit use_sim_time:=true für alle Knoten.
 
 move_group wird hier statt über PALs move_group.launch.py gestartet, weil PALs
 ompl_planning.yaml noch das Humble-Format hat (request_adapters als String).
@@ -15,15 +21,16 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch_ros.actions import Node
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node, SetParameter
 from launch_ros.parameter_descriptions import ParameterValue
 from moveit_configs_utils import MoveItConfigsBuilder
 import xacro
 
 
-def build_robot_description():
+def build_robot_description(hardware):
     pal_xacro = os.path.join(get_package_share_directory('tiago_pro_description'),
                              'robots', 'tiago_pro.urdf.xacro')
     mock_xacro = os.path.join(get_package_share_directory('tiago_pro_isaac'),
@@ -36,8 +43,9 @@ def build_robot_description():
     for block in robot.getElementsByTagName('ros2_control'):
         robot.removeChild(block)
 
-    for block in xacro.process_file(mock_xacro).documentElement.getElementsByTagName('ros2_control'):
-        robot.appendChild(doc.importNode(block, True))
+    if hardware == 'mock':
+        for block in xacro.process_file(mock_xacro).documentElement.getElementsByTagName('ros2_control'):
+            robot.appendChild(doc.importNode(block, True))
 
     return doc.toxml()
 
@@ -70,6 +78,8 @@ def build_move_group():
             'publish_transforms_updates': True,
         })
         .pilz_cartesian_limits(file_path='config/pilz_cartesian_limits.yaml')
+        # Bewusst immer geladen (wie PALs Default use_sensor_manager:=True).
+        # Ohne Punktwolke auf dem Topic bleibt die Octomap einfach leer.
         .sensors_3d('config/sensors_3d.yaml')
         .to_moveit_configs()
     )
@@ -90,8 +100,8 @@ def build_move_group():
         ],
     })
 
-    # Jazzy-TOTG bricht ohne Beschleunigungslimits ab, Humble nahm dann 1.0 an.
-    # PALs joint_limits.yaml hat keine; Kopf und Greifer fehlen dort ganz.
+    # Jazzy-TOTG bricht ohne Beschleunigungslimits ab. 1.0 ist ein Platzhalter,
+    # PAL gibt keine Beschleunigungsgrenzen an (Kopf und Greifer fehlen in joint_limits.yaml ganz).
     joint_limits = moveit_config.joint_limits['robot_description_planning']['joint_limits']
     for joint in ['head_1_joint', 'head_2_joint',
                   'gripper_left_finger_joint', 'gripper_right_finger_joint']:
@@ -114,7 +124,8 @@ def build_move_group():
     )
 
 
-def generate_launch_description():
+def launch_setup(context):
+    hardware = LaunchConfiguration('hardware').perform(context)
     controllers_yaml = os.path.join(get_package_share_directory('tiago_pro_isaac'),
                                     'config', 'controllers.yaml')
     moveit_launch_dir = os.path.join(get_package_share_directory('tiago_pro_moveit_config'),
@@ -124,7 +135,7 @@ def generate_launch_description():
         package='robot_state_publisher',
         executable='robot_state_publisher',
         output='both',
-        parameters=[{'robot_description': ParameterValue(build_robot_description(),
+        parameters=[{'robot_description': ParameterValue(build_robot_description(hardware),
                                                          value_type=str)}],
     )
 
@@ -158,11 +169,22 @@ def generate_launch_description():
     rviz = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(moveit_launch_dir, 'moveit_rviz.launch.py')))
 
+    actions = []
+    if hardware == 'isaac':
+        # Gilt für alle danach gestarteten Knoten, auch für PALs RViz im Include
+        actions.append(SetParameter(name='use_sim_time', value=True))
+    actions.append(robot_state_publisher)
+    if hardware == 'mock':
+        actions.append(ros2_control_node)
+    actions += [spawner, build_move_group(), add_ground, rviz]
+    return actions
+
+
+def generate_launch_description():
     return LaunchDescription([
-        robot_state_publisher,
-        ros2_control_node,
-        spawner,
-        build_move_group(),
-        add_ground,
-        rviz,
+        DeclareLaunchArgument(
+            'hardware', default_value='mock', choices=['mock', 'isaac'],
+            description='mock: mock_components/GenericSystem, '
+                        'isaac: Controller Manager läuft in Isaac Sim'),
+        OpaqueFunction(function=launch_setup),
     ])

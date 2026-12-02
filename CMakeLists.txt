@@ -6,4 +6,7 @@ find_package(ament_cmake REQUIRED)
 install(DIRECTORY config launch urdf
   DESTINATION share/${PROJECT_NAME})
 
+install(PROGRAMS scripts/export_urdf.py
+  DESTINATION lib/${PROJECT_NAME})
+
 ament_package()
