@@ -77,3 +77,16 @@ ros2 launch tiago_pro_isaac moveit.launch.py hardware:=isaac
 ## 8. Basis: zuerst festgehalten, mobile Basis kommt später
 - Solange „Fix Base Link“ an ist, bewegt sich die Basis nicht. Das reicht für MoveIt.
 - Die mobile Basis (Nav2) ist ein eigener Schritt: Räder sind `continuous` und laufen nicht über Isaacs ros2_control. Geplant ist zuerst eine vereinfachte holonome Basis.
+
+## 9. Laser in Isaac (Entscheidung offen)
+Lokal liefert `nav2_loopback_sim` einen 360°-Scan auf `/scan` im Frame `virtual_base_laser_link` (`launch/nav2_loopback.launch.py`). In Isaac kommt der Scan aus Lidar-Sensoren. Der echte Roboter hat zwei SICK-Laser an diagonal gegenüberliegenden Ecken, beide kopfüber montiert (roll = π). PAL führt sie mit `ira_laser_tools` zu einem Scan zusammen.
+
+- **(a) Ein 360°-Lidar an `virtual_base_laser_link`**
+  - Nav2 bleibt unverändert: ein Topic `/scan`, wie beim Loopback-Test.
+  - Weniger realistisch. Prüfen, ob der Roboter selbst (Säule, Verkleidung) Strahlen verdeckt. Falls ja, den Roboter für den Lidar ausblenden oder die Höhe anpassen.
+- **(b) Zwei Lidare an `base_front_laser_link` und `base_rear_laser_link`**
+  - Realistisch, wie PAL: Topics `/scan_front_raw` und `/scan_rear_raw`. Die Frames sind über TF richtig orientiert, auch kopfüber.
+  - Nav2 anpassen: zwei Quellen in beiden Costmaps (Vorlage: PALs `omni_base_2dnav/config/nav_public_sim.yaml`) und im `collision_monitor`.
+  - AMCL nimmt nur ein `scan_topic`: entweder nur den vorderen Laser oder einen Scan-Merger (`ira_laser_tools` ist hier nicht installiert).
+
+Entscheidung: offen.
