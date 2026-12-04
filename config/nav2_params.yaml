@@ -475,6 +475,9 @@ loopback_simulator:
     base_frame_id: "base_footprint"
     odom_frame_id: "odom"
     map_frame_id: "map"
+    # TIAGo Pro: kein /clock, alle Knoten laufen bei hardware:=mock auf Systemzeit.
+    # Die Uhr des Simulators tickt nur mit 10 Hz, die Arm-Controller liefen sonst in 100-ms-Sprüngen.
+    publish_clock: false
     # TIAGo Pro: Mitte der Basis auf Laserhöhe, nicht verdreht. Die echten Laser-Frames hängen
     # kopfüber (roll = pi), der Simulator nutzt nur den Gierwinkel -> Scan wäre gespiegelt.
     scan_frame_id: "virtual_base_laser_link"

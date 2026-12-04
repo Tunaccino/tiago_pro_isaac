@@ -51,7 +51,8 @@ Pro Greifer folgen 7 Gelenke `gripper_*_finger_joint`:
 ```bash
 ros2 launch tiago_pro_isaac moveit.launch.py hardware:=isaac
 ```
-- Startet `robot_state_publisher` (URDF ohne ros2_control-Block), Spawner, `move_group`, RViz, alle mit `use_sim_time:=true`. Keinen eigenen Controller Manager.
+- Entspricht `bringup.launch.py hardware:=isaac navigation:=false`.
+- Startet `robot_state_publisher` (URDF ohne ros2_control-Block), Spawner, `move_group` und RViz (`config/tiago_pro.rviz`, Fixed Frame `base_footprint`), alle mit `use_sim_time:=true`. Keinen eigenen Controller Manager.
 - Der Spawner wartet, bis Isaac läuft (Play), und aktiviert dann die Controller. Die Reihenfolge Isaac/ROS ist egal.
 
 ## 7. Tests (in dieser Reihenfolge)
@@ -70,6 +71,10 @@ ros2 launch tiago_pro_isaac moveit.launch.py hardware:=isaac
     control_msgs/action/FollowJointTrajectory \
     "{trajectory: {joint_names: [gripper_left_finger_joint], points: [{positions: [0.07], time_from_start: {sec: 2}}]}}"
   ```
+- [ ] MoveIt per Skript, beide Arme nacheinander:
+  ```bash
+  ros2 run tiago_pro_isaac moveit_goal_test.py --ros-args -p use_sim_time:=true
+  ```
 - [ ] MoveIt: in RViz für `arm_left` ein Ziel ziehen, „Plan & Execute“.
   - Startpose nach dem Import ist die Nullpose (nicht PALs `home` wie bei Mock). Sie ist laut MoveIt kollisionsfrei (geprüft am 02.12.).
   - Erwartete Warnung: „complete state … not yet known. Missing wheel_*“, weil die Räder nicht über ros2_control laufen. Planen und Ausführen klappen trotzdem (mit Mock ohne Räder getestet am 02.12.).
@@ -77,6 +82,14 @@ ros2 launch tiago_pro_isaac moveit.launch.py hardware:=isaac
 ## 8. Basis: zuerst festgehalten, mobile Basis kommt später
 - Solange „Fix Base Link“ an ist, bewegt sich die Basis nicht. Das reicht für MoveIt.
 - Die mobile Basis (Nav2) ist ein eigener Schritt: Räder sind `continuous` und laufen nicht über Isaacs ros2_control. Geplant ist zuerst eine vereinfachte holonome Basis.
+- Später Arme und Basis zusammen:
+  ```bash
+  ros2 launch tiago_pro_isaac bringup.launch.py hardware:=isaac            # AMCL mit Karte
+  ros2 launch tiago_pro_isaac bringup.launch.py hardware:=isaac slam:=true # slam_toolbox
+  ```
+  - Isaac muss dann liefern: `/odom`, TF `odom→base_footprint`, Scan (Abschnitt 9) und `/cmd_vel` (Twist) annehmen.
+  - Bis das TF `odom→base_link` da ist, hängt die Navigation in der Aktivierung. Ohne `/clock` steht die Sim-Zeit, der 60-s-Timeout läuft also nicht ab. Ob Isaac oder ROS zuerst startet, ist egal (lokal ohne Isaac geprüft am 03.12.).
+  - AMCL braucht danach eine Startpose (RViz „2D Pose Estimate“ oder `nav2_goal_test.py --ros-args -p use_sim_time:=true`).
 
 ## 9. Laser in Isaac (Entscheidung offen)
 Lokal liefert `nav2_loopback_sim` einen 360°-Scan auf `/scan` im Frame `virtual_base_laser_link` (`launch/nav2_loopback.launch.py`). In Isaac kommt der Scan aus Lidar-Sensoren. Der echte Roboter hat zwei SICK-Laser an diagonal gegenüberliegenden Ecken, beide kopfüber montiert (roll = π). PAL führt sie mit `ira_laser_tools` zu einem Scan zusammen.

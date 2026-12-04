@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Skript-Test für launch/nav2_loopback.launch.py über die NavigateToPose-Action.
+"""Skript-Test für Nav2 (bringup.launch.py oder nav2_loopback.launch.py) über die NavigateToPose-Action.
 
 Setzt die Startpose (0, 0, 0), wartet auf Nav2 und fährt zwei Ziele in pal_office an:
   1. vorwärts nach (3.0, -0.5), Ausrichtung 0
@@ -8,6 +8,7 @@ Pro Ziel: Ergebnis, Endpose (TF map->base_footprint) und die größten Werte von
 linear.y und angular.z auf /cmd_vel. linear.y != 0 zeigt holonomes Fahren.
 
 Aufruf (Launch muss laufen): ros2 run tiago_pro_isaac nav2_goal_test.py
+Bei hardware:=isaac zusätzlich: --ros-args -p use_sim_time:=true
 """
 
 import math
@@ -16,7 +17,6 @@ from geometry_msgs.msg import PoseStamped, Twist
 from lifecycle_msgs.srv import GetState
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 import rclpy
-from rclpy.parameter import Parameter
 from tf2_ros import Buffer, TransformListener
 
 GOALS = [
@@ -61,9 +61,8 @@ def wait_until_active(nav, node_name):
 
 
 def main():
-    rclpy.init()
+    rclpy.init()  # übernimmt --ros-args aus sys.argv, z. B. use_sim_time
     nav = BasicNavigator()
-    nav.set_parameters([Parameter('use_sim_time', value=True)])
 
     peak = {'vy': 0.0, 'wz': 0.0}
 
