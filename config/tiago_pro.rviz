@@ -3,6 +3,8 @@
 # "Navigation 2") und tiago_pro_moveit_config/config/rviz/moveit.rviz (MotionPlanning,
 # Werkzeug "Interact"). Ohne Nav2 setzt bringup.launch.py den Fixed Frame per -f auf
 # base_footprint.
+# Image-Display "Kopfkamera" (/head_front_camera/color/image_raw) ist standardmäßig aus,
+# lokal gibt es kein Kamerabild. In Isaac im Displays-Panel einschalten.
 Panels:
 - Class: rviz_common/Displays
   Help Height: 0
@@ -299,6 +301,20 @@ Visualization Manager:
       Show Robot Visual: true
     Value: true
     Velocity_Scaling_Factor: 1.0
+  - Class: rviz_default_plugins/Image
+    Enabled: false
+    Max Value: 1
+    Median window: 5
+    Min Value: 0
+    Name: Kopfkamera
+    Normalize Range: true
+    Topic:
+      Depth: 5
+      Durability Policy: Volatile
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Value: /head_front_camera/color/image_raw
+    Value: false
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -374,3 +390,5 @@ Window Geometry:
   Hide Right Dock: false
   X: 0
   Y: 0
+  Kopfkamera:
+    collapsed: false

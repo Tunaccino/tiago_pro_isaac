@@ -20,6 +20,9 @@ controller_manager:
       type: joint_trajectory_controller/JointTrajectoryController
     gripper_right_controller:
       type: joint_trajectory_controller/JointTrajectoryController
+    # Nur Isaac mit export_urdf.py --virtual-base (bringup.launch.py virtual_base:=true)
+    virtual_base_controller:
+      type: velocity_controllers/JointGroupVelocityController
 
 torso_controller:
   ros__parameters:
@@ -70,3 +73,8 @@ gripper_right_controller:
     joints: [gripper_right_finger_joint]
     command_interfaces: [position]
     state_interfaces: [position]
+
+# Befehle [vx, vy, wz] im Welt-Frame auf ~/commands, kommen von scripts/virtual_base_driver.py
+virtual_base_controller:
+  ros__parameters:
+    joints: [virtual_x_joint, virtual_y_joint, virtual_yaw_joint]

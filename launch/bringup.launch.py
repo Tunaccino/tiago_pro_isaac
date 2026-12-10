@@ -4,13 +4,19 @@ moveit.launch.py und nav2_loopback.launch.py binden diese Datei mit festen Schal
 
 Launch-Argumente:
   hardware   mock (Standard): mock_components/GenericSystem und nav2_loopback_sim, Systemzeit.
-             isaac: Isaac Sim liefert Controller Manager, /clock, /odom, TF odom->base_footprint
-             und den Scan. Alle Knoten mit use_sim_time:=true.
+             isaac: Isaac Sim liefert Controller Manager, /clock und den Scan. /odom und
+             TF odom->base_footprint kommen vom virtual_base_driver (virtual_base:=true).
+             Alle Knoten mit use_sim_time:=true.
   moveit     true | false: move_group starten
   navigation true | false: Nav2 starten
   map        Karten-YAML (Standard: pal_maps/pal_office)
   slam       false | true: nur bei isaac, slam_toolbox statt AMCL und Karte
   rviz       true | false: ein RViz mit config/tiago_pro.rviz
+  virtual_base false | true: nur bei isaac mit tiago_pro_virtual_base.urdf (docs/base_strategy.md).
+             Spawnt virtual_base_controller und startet scripts/virtual_base_driver.py,
+             der /cmd_vel umrechnet und /odom plus TF odom->base_footprint liefert.
+             Die virtual-base-URDF ist nur für den Import in Isaac. robot_state_publisher
+             bekommt immer PALs URDF ohne world und virtuelle Gelenke.
 
 Immer: genau ein robot_state_publisher und der Spawner. /joint_states kommen vom
 joint_state_broadcaster (mock: eigener ros2_control_node, isaac: Controller Manager in Isaac).
@@ -128,6 +134,7 @@ def launch_setup(context):
     navigation = LaunchConfiguration('navigation').perform(context) == 'true'
     slam = LaunchConfiguration('slam').perform(context) == 'true'
     rviz = LaunchConfiguration('rviz').perform(context) == 'true'
+    virtual_base = LaunchConfiguration('virtual_base').perform(context) == 'true'
     map_yaml = LaunchConfiguration('map').perform(context)
     use_sim_time = hardware == 'isaac'
 
@@ -166,6 +173,21 @@ def launch_setup(context):
                    'gripper_left_controller',
                    'gripper_right_controller'],
     ))
+    if virtual_base and hardware == 'isaac':
+        # Eigener Spawner: schlägt er fehl (USD ohne virtuelle Gelenke), laufen die Arme trotzdem
+        actions.append(Node(
+            package='controller_manager',
+            executable='spawner',
+            name='spawner_virtual_base_controller',
+            arguments=['virtual_base_controller'],
+        ))
+        actions.append(Node(
+            package='tiago_pro_isaac',
+            executable='virtual_base_driver.py',
+            output='screen',
+        ))
+    elif virtual_base:
+        actions.append(LogInfo(msg='virtual_base:=true wird bei hardware:=mock ignoriert.'))
 
     if moveit:
         actions.append(Node(
@@ -272,5 +294,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'rviz', default_value='true', choices=['true', 'false'],
             description='RViz mit config/tiago_pro.rviz starten'),
+        DeclareLaunchArgument(
+            'virtual_base', default_value='false', choices=['true', 'false'],
+            description='Nur bei hardware:=isaac: virtuelle Basis (export_urdf.py --virtual-base)'),
         OpaqueFunction(function=launch_setup),
     ])

@@ -1,0 +1,59 @@
+# Alle Repos für den Workspace. PAL-Repos auf festen Commits (Stand: vcs export --exact),
+# dieses Repo auf main. Einlesen mit scripts/setup_workspace.sh oder: vcs import src < tiago_pro_jazzy.repos
+repositories:
+  launch_pal:
+    type: git
+    url: https://github.com/pal-robotics/launch_pal.git
+    version: 541b0edb6e6a5166edce92a0baf40299cc065961
+  omni_base_navigation:
+    type: git
+    url: https://github.com/pal-robotics/omni_base_navigation.git
+    version: 753ce7857c3646b6ff97c24cb396b641fff7f359
+  omni_base_robot:
+    type: git
+    url: https://github.com/pal-robotics/omni_base_robot.git
+    version: 70fa272c16daf2147b5827948fb90bc6e30f9478
+  pal_maps:
+    type: git
+    url: https://github.com/pal-robotics/pal_maps.git
+    version: 02b3d2140d91bb2ceea8cb585a90761575acdadf
+  pal_pro_gripper:
+    type: git
+    url: https://github.com/pal-robotics/pal_pro_gripper.git
+    version: 5c27e306a582090e45238fe22e7a479b0daade77
+  pal_sea_arm:
+    type: git
+    url: https://github.com/pal-robotics/pal_sea_arm.git
+    version: 47558dd9cb16b7783a83b8d57acbefb4811facbd
+  pal_sea_arm_moveit_config:
+    type: git
+    url: https://github.com/pal-robotics/pal_sea_arm_moveit_config.git
+    version: 992ea41fa4abfb40166facc3fe5c86a5982a122a
+  pal_urdf_utils:
+    type: git
+    url: https://github.com/pal-robotics/pal_urdf_utils.git
+    version: f5871001173e140b48d7a41debf04cc76babf1d2
+  tiago_pro_head_robot:
+    type: git
+    url: https://github.com/pal-robotics/tiago_pro_head_robot.git
+    version: fe6c976eb7a5ece1b449ca2afb268f9bfcb48e11
+  tiago_pro_moveit_config:
+    type: git
+    url: https://github.com/pal-robotics/tiago_pro_moveit_config.git
+    version: 91c5939a5dfb4bfb56baab12264617bf3e14d246
+  tiago_pro_navigation:
+    type: git
+    url: https://github.com/pal-robotics/tiago_pro_navigation.git
+    version: 2af634a5cf58db8ab04179c2538be4fb90c9bd15
+  tiago_pro_robot:
+    type: git
+    url: https://github.com/pal-robotics/tiago_pro_robot.git
+    version: b2fbaa3d0c8ea4dd01aed9ed6e2c8c172945fb09
+  tiago_pro_simulation:
+    type: git
+    url: https://github.com/pal-robotics/tiago_pro_simulation.git
+    version: 412915d237fa6635352017dc86c7e58337fd4223
+  tiago_pro_isaac:
+    type: git
+    url: https://github.com/Tunaccino/tiago_pro_isaac.git
+    version: main
