@@ -4,8 +4,9 @@ moveit.launch.py und nav2_loopback.launch.py binden diese Datei mit festen Schal
 
 Launch-Argumente:
   hardware   mock (Standard): mock_components/GenericSystem und nav2_loopback_sim, Systemzeit.
-             isaac: Isaac Sim liefert Controller Manager, /clock und den Scan. /odom und
-             TF odom->base_footprint kommen vom virtual_base_driver (virtual_base:=true).
+             isaac: Isaac Sim liefert /clock, /isaac_joint_states und den Scan. Der Controller
+             Manager läuft hier mit JointStateTopicSystem und schickt /isaac_joint_commands.
+             /odom und TF odom->base_footprint kommen vom virtual_base_driver (virtual_base:=true).
              Alle Knoten mit use_sim_time:=true.
   moveit     true | false: move_group starten
   navigation true | false: Nav2 starten
@@ -18,8 +19,8 @@ Launch-Argumente:
              Die virtual-base-URDF ist nur für den Import in Isaac. robot_state_publisher
              bekommt immer PALs URDF ohne world und virtuelle Gelenke.
 
-Immer: genau ein robot_state_publisher und der Spawner. /joint_states kommen vom
-joint_state_broadcaster (mock: eigener ros2_control_node, isaac: Controller Manager in Isaac).
+Immer: genau ein robot_state_publisher, ein ros2_control_node und der Spawner. /joint_states
+kommen vom joint_state_broadcaster.
 
 Uhr bei mock: Systemzeit, der Loopback-Simulator veröffentlicht kein /clock (publish_clock in
 nav2_params.yaml). Sonst liefe alles mit seiner 10-Hz-Uhr, auch die Arm-Controller.
@@ -59,9 +60,9 @@ def build_robot_description(hardware):
     for block in robot.getElementsByTagName('ros2_control'):
         robot.removeChild(block)
 
-    if hardware == 'mock':
-        for block in xacro.process_file(mock_xacro).documentElement.getElementsByTagName('ros2_control'):
-            robot.appendChild(doc.importNode(block, True))
+    control = xacro.process_file(mock_xacro, mappings={'hardware': hardware})
+    for block in control.documentElement.getElementsByTagName('ros2_control'):
+        robot.appendChild(doc.importNode(block, True))
 
     return doc.toxml()
 
@@ -153,15 +154,13 @@ def launch_setup(context):
         parameters=[{'robot_description': ParameterValue(build_robot_description(hardware),
                                                          value_type=str)}],
     ))
-    if hardware == 'mock':
-        # Liest robot_description vom Topic /robot_description
-        actions.append(Node(
-            package='controller_manager',
-            executable='ros2_control_node',
-            output='both',
-            parameters=[os.path.join(pkg_share, 'config', 'controllers.yaml')],
-        ))
-    # Bei isaac wartet der Spawner, bis Isaacs Controller Manager da ist
+    # Liest robot_description vom Topic /robot_description
+    actions.append(Node(
+        package='controller_manager',
+        executable='ros2_control_node',
+        output='both',
+        parameters=[os.path.join(pkg_share, 'config', 'controllers.yaml')],
+    ))
     actions.append(Node(
         package='controller_manager',
         executable='spawner',

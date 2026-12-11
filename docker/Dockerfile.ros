@@ -1,0 +1,16 @@
+# ROS-2-Jazzy-Umgebung für tiago_pro_isaac (MoveIt, Nav2, ros2_control, PAL-Abhängigkeiten)
+FROM osrf/ros:jazzy-desktop-full
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3-vcstool python3-colcon-common-extensions python3-rosdep git \
+      ros-jazzy-moveit ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
+      ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-slam-toolbox \
+    && rm -rf /var/lib/apt/lists/*
+# PALs Abhängigkeiten einmalig über rosdep ins Image packen
+COPY tiago_pro_jazzy.repos /tmp/tiago_pro_jazzy.repos
+RUN mkdir -p /tmp/ws/src && cd /tmp/ws/src && vcs import < /tmp/tiago_pro_jazzy.repos \
+    && touch tiago_pro_simulation/COLCON_IGNORE pal_pro_gripper/pal_pro_gripper_simulation/COLCON_IGNORE \
+    && apt-get update && rosdep update --rosdistro jazzy \
+    && rosdep install --from-paths /tmp/ws/src --ignore-src -y -r --rosdistro jazzy \
+    && rm -rf /tmp/ws /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ros-jazzy-joint-state-topic-hardware-interface && rm -rf /var/lib/apt/lists/*

@@ -1,12 +1,19 @@
 <?xml version="1.0"?>
 <!--
-  Ersetzt alle <ros2_control>-Blöcke von PAL bei hardware:=mock (siehe launch/moveit.launch.py).
+  Ersetzt alle <ros2_control>-Blöcke von PAL (siehe launch/bringup.launch.py).
+  hardware:=mock  -> mock_components/GenericSystem
+  hardware:=isaac -> JointStateTopicSystem: Zustände von /isaac_joint_states, Befehle auf
+                     /isaac_joint_commands (Action Graph in Isaac: scripts/isaac_topic_graph.py).
+                     Isaacs eingebautes ros2_control scheitert an der TIAGo-Pro-USD
+                     (seine URDF-Synthese verliert feste Gelenke und die Greifer).
   Mimic-Gelenke der Greifer fehlen absichtlich: robot_state_publisher und MoveIt
   berechnen sie selbst aus gripper_*_finger_joint.
   Startwerte = PAL-Motion "home" aus
   tiago_pro_bringup/config/motions/tiago_pro_motions_general_spherical-wrist.yaml
 -->
 <robot xmlns:xacro="http://ros.org/wiki/xacro" name="tiago_pro_mock">
+
+  <xacro:arg name="hardware" default="mock"/>
 
   <!-- Gelenk mit Positions-Kommando, Startwert über initial_value -->
   <xacro:macro name="position_joint" params="name initial:=0.0">
@@ -16,6 +23,7 @@
         <param name="initial_value">${initial}</param>
       </state_interface>
       <state_interface name="velocity"/>
+      <state_interface name="effort"/>
     </joint>
   </xacro:macro>
 
@@ -23,8 +31,9 @@
        Ohne Räder klappt MoveIt auch, warnt aber dauerhaft "complete state ... not yet known". -->
   <xacro:macro name="wheel_joint" params="name">
     <joint name="${name}">
-      <state_interface name="position"/>
-      <state_interface name="velocity"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="effort"><param name="initial_value">0.0</param></state_interface>
     </joint>
   </xacro:macro>
 
@@ -40,7 +49,14 @@
 
   <ros2_control name="tiago_pro_mock" type="system">
     <hardware>
-      <plugin>mock_components/GenericSystem</plugin>
+      <xacro:if value="${'$(arg hardware)' == 'isaac'}">
+        <plugin>joint_state_topic_hardware_interface/JointStateTopicSystem</plugin>
+        <param name="joint_states_topic">/isaac_joint_states</param>
+        <param name="joint_commands_topic">/isaac_joint_commands</param>
+      </xacro:if>
+      <xacro:unless value="${'$(arg hardware)' == 'isaac'}">
+        <plugin>mock_components/GenericSystem</plugin>
+      </xacro:unless>
     </hardware>
 
     <xacro:position_joint name="torso_lift_joint" initial="0.1"/>
@@ -50,7 +66,15 @@
     <xacro:arm_joints side="right" j1="-0.36" j2="-1.83" j3="-0.47" j4="-2.35" j5="0.0" j6="-1.2" j7="0.0"/>
     <xacro:position_joint name="gripper_left_finger_joint"/>
     <xacro:position_joint name="gripper_right_finger_joint"/>
+  </ros2_control>
 
+  <!-- Räder: nur Zustand, immer 0, damit /joint_states für MoveIt vollständig ist.
+       Eigener Mock-Block, damit sie bei hardware:=isaac nicht in /isaac_joint_commands landen:
+       Isaacs Articulation kennt keine Radgelenke. -->
+  <ros2_control name="tiago_pro_wheels" type="system">
+    <hardware>
+      <plugin>mock_components/GenericSystem</plugin>
+    </hardware>
     <xacro:wheel_joint name="wheel_front_right_joint"/>
     <xacro:wheel_joint name="wheel_front_left_joint"/>
     <xacro:wheel_joint name="wheel_rear_right_joint"/>
