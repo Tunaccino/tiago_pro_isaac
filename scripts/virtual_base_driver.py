@@ -2,11 +2,11 @@
 """Treiber für die virtuelle Basis in Isaac Sim (export_urdf.py --virtual-base).
 
 Die Basis hängt an drei Gelenken: virtual_x_joint und virtual_y_joint (Schub, Welt-Frame)
-und virtual_yaw_joint (Drehung). Isaacs ros2_control fährt sie mit dem
-virtual_base_controller (velocity_controllers/JointGroupVelocityController).
+und virtual_yaw_joint (Drehung). Isaac fährt sie per Geschwindigkeit: ein eigener
+ROS2 Subscribe Joint State plus Articulation Controller im Action Graph (nicht ros2_control).
 
-  /cmd_vel (Twist, Roboter-Frame)  ->  /virtual_base_controller/commands [vx, vy, wz] im Welt-Frame
-  /joint_states (virtuelle Gelenke) ->  /odom und TF odom -> base_footprint
+  /cmd_vel (Twist, Roboter-Frame)         ->  /isaac_base_commands (JointState, velocity [vx, vy, wz] im Welt-Frame)
+  /isaac_joint_states (virtuelle Gelenke) ->  /odom und TF odom -> base_footprint
 
 Der Ursprung von odom ist die Startpose in Isaac (alle virtuellen Gelenke auf 0).
 Kommt länger als cmd_vel_timeout kein /cmd_vel, wird 0 gesendet.
@@ -21,7 +21,6 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64MultiArray
 from tf2_ros import TransformBroadcaster
 
 JOINTS = ['virtual_x_joint', 'virtual_y_joint', 'virtual_yaw_joint']
@@ -37,14 +36,13 @@ class VirtualBaseDriver(Node):
 
         self.cmd = Twist()
         self.cmd_time = None
-        self.yaw = None  # bekannt, sobald die ersten /joint_states da sind
+        self.yaw = None  # bekannt, sobald die ersten /isaac_joint_states da sind
 
-        self.command_pub = self.create_publisher(
-            Float64MultiArray, '/virtual_base_controller/commands', 10)
+        self.command_pub = self.create_publisher(JointState, '/isaac_base_commands', 10)
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
         self.tf_broadcaster = TransformBroadcaster(self)
         self.create_subscription(Twist, '/cmd_vel', self.on_cmd_vel, 10)
-        self.create_subscription(JointState, '/joint_states', self.on_joint_states, 10)
+        self.create_subscription(JointState, '/isaac_joint_states', self.on_joint_states, 10)
         self.create_timer(0.02, self.send_command)  # 50 Hz
 
     def on_cmd_vel(self, msg):
@@ -62,7 +60,9 @@ class VirtualBaseDriver(Node):
         c, s = math.cos(self.yaw), math.sin(self.yaw)
         vx_world = c * cmd.linear.x - s * cmd.linear.y
         vy_world = s * cmd.linear.x + c * cmd.linear.y
-        self.command_pub.publish(Float64MultiArray(data=[vx_world, vy_world, cmd.angular.z]))
+        command = JointState(name=JOINTS, velocity=[vx_world, vy_world, cmd.angular.z])
+        command.header.stamp = self.get_clock().now().to_msg()
+        self.command_pub.publish(command)
 
     def on_joint_states(self, msg):
         index = {name: i for i, name in enumerate(msg.name)}

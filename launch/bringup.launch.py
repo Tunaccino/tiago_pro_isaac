@@ -14,7 +14,7 @@ Launch-Argumente:
   slam       false | true: nur bei isaac, slam_toolbox statt AMCL und Karte
   rviz       true | false: ein RViz mit config/tiago_pro.rviz
   virtual_base false | true: nur bei isaac mit tiago_pro_virtual_base.urdf (docs/base_strategy.md).
-             Spawnt virtual_base_controller und startet scripts/virtual_base_driver.py,
+             Startet scripts/virtual_base_driver.py (Befehle direkt an Isaac, /isaac_base_commands),
              der /cmd_vel umrechnet und /odom plus TF odom->base_footprint liefert.
              Die virtual-base-URDF ist nur für den Import in Isaac. robot_state_publisher
              bekommt immer PALs URDF ohne world und virtuelle Gelenke.
@@ -173,13 +173,8 @@ def launch_setup(context):
                    'gripper_right_controller'],
     ))
     if virtual_base and hardware == 'isaac':
-        # Eigener Spawner: schlägt er fehl (USD ohne virtuelle Gelenke), laufen die Arme trotzdem
-        actions.append(Node(
-            package='controller_manager',
-            executable='spawner',
-            name='spawner_virtual_base_controller',
-            arguments=['virtual_base_controller'],
-        ))
+        # Isaac fährt die drei virtuellen Gelenke über /isaac_base_commands (eigener Subscriber
+        # und Articulation Controller im Action Graph), nicht über ros2_control.
         actions.append(Node(
             package='tiago_pro_isaac',
             executable='virtual_base_driver.py',
