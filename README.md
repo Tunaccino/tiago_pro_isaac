@@ -12,7 +12,8 @@ PAL veröffentlicht die TIAGo-Pro-Pakete nur für Humble. Dieses Paket baut sie 
 
 **Stand:**
 - Lokal (ohne Isaac) laufen MoveIt mit Mock-Hardware und Nav2 mit `nav2_loopback_sim` zusammen und sind per Skript getestet.
-- Der Isaac-Modus startet ohne Isaac sauber und wartet auf Isaac. In Isaac selbst ist er noch ungetestet.
+- In Isaac Sim 6.2 getestet (11.12.2026): Arme mit MoveIt, Torso, Kopf, Kopfkamera, holonome Basis, Nav2 mit SLAM und Lidar.
+  Aufbau, Nachbau, Befunde und offene Punkte: [docs/isaac_lab_2026-12-11.md](docs/isaac_lab_2026-12-11.md).
 
 ## Voraussetzungen
 - Ubuntu 24.04, [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)
@@ -45,7 +46,7 @@ Argumente von `bringup.launch.py`:
 
 | Argument | Werte | Bedeutung |
 |---|---|---|
-| `hardware` | `mock` (Standard), `isaac` | `mock`: Mock-Hardware und Loopback-Simulator auf Systemzeit. `isaac`: Isaac liefert Controller Manager und `/clock`, alle Knoten mit `use_sim_time:=true`. |
+| `hardware` | `mock` (Standard), `isaac` | `mock`: Mock-Hardware und Loopback-Simulator auf Systemzeit. `isaac`: Isaac liefert `/clock`, Gelenkzustände, Kamera und Scan. ros2_control läuft hier mit `JointStateTopicSystem` über `/isaac_joint_states` und `/isaac_joint_commands`. Alle Knoten mit `use_sim_time:=true`. |
 | `moveit` | `true`, `false` | `move_group` starten |
 | `navigation` | `true`, `false` | Nav2 starten |
 | `map` | Pfad | Karten-YAML, Standard `pal_maps/maps/pal_office/map.yaml` |
@@ -67,7 +68,8 @@ cd ~/tiago_pro_ws/src/tiago_pro_isaac
 ros2 run tiago_pro_isaac export_urdf.py --virtual-base   # isaac_export/tiago_pro_virtual_base.urdf
 ros2 run tiago_pro_isaac export_urdf.py                  # isaac_export/tiago_pro.urdf (Basis auf Rädern)
 ```
-- [docs/isaac_import_checklist.md](docs/isaac_import_checklist.md): Import, Antriebe, Action Graph, Tests, Lidar, Kopfkamera
+- [docs/isaac_lab_2026-12-11.md](docs/isaac_lab_2026-12-11.md): **aktueller Stand**, Docker-Container, Nachbau mit `scripts/isaac/setup_scene.py`, Befunde
+- [docs/isaac_import_checklist.md](docs/isaac_import_checklist.md): Vorbereitung vor dem ersten Lab-Tag (teilweise überholt, siehe Bericht)
 - [docs/base_strategy.md](docs/base_strategy.md): warum die Basis über virtuelle Gelenke fährt, Rückfallweg im Action Graph
 - [docs/lab_runbook.md](docs/lab_runbook.md): Ablaufplan für einen Lab-Tag mit Zeitfenstern und Rückfallplänen
 
@@ -77,7 +79,9 @@ ros2 run tiago_pro_isaac export_urdf.py                  # isaac_export/tiago_pr
 | `launch/bringup.launch.py` | Die ganze Logik: genau ein `robot_state_publisher`, Controller, MoveIt, Nav2, RViz |
 | `launch/moveit.launch.py`, `launch/nav2_loopback.launch.py` | Wrapper um `bringup.launch.py` mit festen Schaltern |
 | `urdf/tiago_pro_mock.ros2_control.xacro` | Mock-Hardware (`mock_components/GenericSystem`), Startpose = PALs `home` |
-| `config/controllers.yaml` | `joint_state_broadcaster`, 6 `JointTrajectoryController` mit den Namen aus `tiago_pro_moveit_config`, `virtual_base_controller` |
+| `config/controllers.yaml` | `joint_state_broadcaster`, 6 `JointTrajectoryController` mit den Namen aus `tiago_pro_moveit_config` |
+| `scripts/isaac/` | Isaac Script Editor: `setup_scene.py` (Szene einrichten), `attach_scan_writer.py` (`/scan` je Sitzung) |
+| `docker/` | ROS-Image, Fast-DDS-Profil (UDP zwischen Containern), `ros_env.sh` |
 | `config/nav2_params.yaml` | Jazzys Nav2-Referenz mit PAL-Werten (Footprint, Grenzen), MPPI mit `Omni`, Loopback-Simulator |
 | `config/tiago_pro.rviz` | Karte, Costmaps, Pfad, Scan, Roboter, MotionPlanning, Kamerabild (aus) |
 | `scripts/export_urdf.py` | Eigenständige URDF mit Meshes für Isaacs URDF-Importer |

@@ -1,5 +1,7 @@
 # Ablaufplan Lab-Tag (Agistri, Isaac Sim 6.2, 6 h)
 
+> **Stand 11.12.2026:** Teilweise überholt. Isaacs `ROS2ControlManager` wird nicht genutzt, ros2_control läuft auf der ROS-Seite (`JointStateTopicSystem`), und die Basis fährt über `/isaac_base_commands`. Aktueller Aufbau und Nachbau: [isaac_lab_2026-12-11.md](isaac_lab_2026-12-11.md).
+
 Priorität: (1) Arme mit MoveIt in Isaac, (2) Kameradaten über ROS 2, (3) Basis und Nav2, (4) Video und Doku.
 Details zu jedem Isaac-Schritt: `docs/isaac_import_checklist.md` (Abschnittsnummern unten). Basis: `docs/base_strategy.md`.
 

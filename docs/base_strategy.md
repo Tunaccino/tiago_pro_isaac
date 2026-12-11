@@ -1,5 +1,7 @@
 # Basis-Strategie für Isaac Sim
 
+> **Stand 11.12.2026:** Teilweise überholt. Isaacs `ROS2ControlManager` wird nicht genutzt, ros2_control läuft auf der ROS-Seite (`JointStateTopicSystem`), und die Basis fährt über `/isaac_base_commands`. Aktueller Aufbau und Nachbau: [isaac_lab_2026-12-11.md](isaac_lab_2026-12-11.md).
+
 Wie die holonome Basis des TIAGo Pro in Isaac Sim 6.2 fährt, ohne die Mecanum-Räder physikalisch nachzubauen.
 Kurzfassung:
 - Die Basis hängt an drei virtuellen Gelenken (x, y, Gier).

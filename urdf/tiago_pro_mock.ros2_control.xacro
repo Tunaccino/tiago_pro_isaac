@@ -3,7 +3,7 @@
   Ersetzt alle <ros2_control>-Blöcke von PAL (siehe launch/bringup.launch.py).
   hardware:=mock  -> mock_components/GenericSystem
   hardware:=isaac -> JointStateTopicSystem: Zustände von /isaac_joint_states, Befehle auf
-                     /isaac_joint_commands (Action Graph in Isaac: scripts/isaac_topic_graph.py).
+                     /isaac_joint_commands (Action Graph in Isaac: scripts/isaac/setup_scene.py).
                      Isaacs eingebautes ros2_control scheitert an der TIAGo-Pro-USD
                      (seine URDF-Synthese verliert feste Gelenke und die Greifer).
   Mimic-Gelenke der Greifer fehlen absichtlich: robot_state_publisher und MoveIt

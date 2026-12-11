@@ -1,5 +1,7 @@
 # Checkliste: TIAGo Pro in Isaac Sim 6.2 importieren
 
+> **Stand 11.12.2026:** Teilweise überholt. Isaacs `ROS2ControlManager` wird nicht genutzt, ros2_control läuft auf der ROS-Seite (`JointStateTopicSystem`), und die Basis fährt über `/isaac_base_commands`. Aktueller Aufbau und Nachbau: [isaac_lab_2026-12-11.md](isaac_lab_2026-12-11.md).
+
 Für den Import im Lab. Reihenfolge einhalten, jeder Schritt baut auf dem vorigen auf.
 Zeitplan und Rückfallpläne: `docs/lab_runbook.md`. Hintergrund zur Basis: `docs/base_strategy.md`.
 
