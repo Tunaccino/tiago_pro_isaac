@@ -11,7 +11,7 @@ Schritte (alle wiederholbar, das Skript darf mehrfach laufen):
   1. drives   Antriebe mit PALs Verstärkungen aus dem MuJoCo-Modell (mj_tags.xacro), Kräfte aus der URDF
   1b. mimic   Greifer-Kopplung (Mimic-Faktoren) in die Einheiten des USD umrechnen
   2. root     feste Wurzel virtual_root, damit virtual_x_joint zur Articulation gehört
-  3. physics  Eigenkollisionen aus, Torso 10 000 N, Boden kollidiert nicht mit der Basis
+  3. physics  Eigenkollisionen aus, Masse für zwei masselose Glieder, Boden kollidiert nicht mit der Basis
   4. graph    Action Graph /IsaacTopicGraph: /clock, /isaac_joint_states, /isaac_joint_commands, /isaac_base_commands
   5. camera   Kopfkamera und /CameraGraph
   6. room     Testraum mit Kisten (ROOM = False zum Weglassen)
@@ -39,6 +39,8 @@ ROOM = True
 LIDAR_NEAR_M = 0.1  # Mindestreichweite des Lidars (PALs picoScan150: 0,05 m)
 # Laser-Frame aus PALs URDF -> Name des Sensor-Prims darunter. PAL hat zwei Laser, diagonal an den Ecken.
 LIDARS = {"base_front_laser_link": "front_lidar_2d", "base_rear_laser_link": "rear_lidar_2d"}
+# Glieder ohne Masse in PALs URDF (Isaac-Log: "negative mass"), bekommen in fix_physics 0,5 kg
+MASSLESS_LINKS = ("torso_fixed_column_link", "head_screen_link")
 
 stage = omni.usd.get_context().get_stage()
 DEG = math.pi / 180.0  # Isaac rechnet Winkelantriebe pro Grad
@@ -170,10 +172,17 @@ def fix_physics(root):
     # Die Import-Option "Self-Collision aus" kommt nicht im USD an. PhysX-Standard ist an.
     PhysxSchema.PhysxArticulationAPI.Apply(root).CreateEnabledSelfCollisionsAttr().Set(False)
 
-    # Mit PALs 2000 N bricht der Torso am unteren Anschlag nicht los (Ursache offen).
-    # Halten braucht er nur ~130 N, die Bewegung bleibt also realistisch.
-    UsdPhysics.DriveAPI(stage.GetPrimAtPath(ROBOT + "/Physics/torso_lift_joint"), "linear") \
-        .GetMaxForceAttr().Set(10000.0)
+    # Zwei Glieder haben in PALs URDF keine Masse (Masse 0, keine Kollisionsform). PhysX meldet dafür
+    # bei jedem Start "negative mass", und der Torso brach mit PALs 2000 N nicht los (am 11.12. deshalb
+    # 10 000 N). Mit 0,5 kg je Glied fährt er mit 2000 N und hält mit ca. 190 N (14.12.).
+    for name in MASSLESS_LINKS:
+        mass = UsdPhysics.MassAPI.Apply(find(name, UsdPhysics.RigidBodyAPI))
+        mass.CreateMassAttr().Set(0.5)
+        mass.CreateDiagonalInertiaAttr().Set(Gf.Vec3f(0.001, 0.001, 0.001))
+    # Torso-Antrieb: PALs Kraft aus der URDF (set_drives). Alten Wert vom 11.12. zurücksetzen.
+    torso = UsdPhysics.DriveAPI(stage.GetPrimAtPath(ROBOT + "/Physics/torso_lift_joint"), "linear")
+    torso_force = ET.parse(URDF).getroot().find("joint[@name='torso_lift_joint']/limit").get("effort")
+    torso.GetMaxForceAttr().Set(float(torso_force))
 
     # Die virtuellen Gelenke halten die Höhe fest. Berührt die Basis den Boden, entsteht
     # Reibung gegen die Gelenke und die Basis ruckelt. Der Roboter braucht den Boden nicht.
@@ -189,7 +198,8 @@ def fix_physics(root):
                and p.HasAPI(UsdPhysics.RigidBodyAPI)]
     for g in ground:
         UsdPhysics.FilteredPairsAPI.Apply(g).CreateFilteredPairsRel().SetTargets([b.GetPath() for b in bodies])
-    print(f"3 Physik: Eigenkollisionen aus, Torso 10000 N, Boden ignoriert {len(bodies)} Basis-Körper")
+    print(f"3 Physik: Eigenkollisionen aus, Masse für {list(MASSLESS_LINKS)}, Torso {torso_force} N, "
+          f"Boden ignoriert {len(bodies)} Basis-Körper")
 
 
 # 4. Action Graph für ros2_control (JointStateTopicSystem) und Basis ----------------------

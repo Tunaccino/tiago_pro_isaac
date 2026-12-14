@@ -51,10 +51,14 @@ def main():
     goal.trajectory.points = [JointTrajectoryPoint(positions=[TORSO], time_from_start=Duration(sec=3))]
     handle = wait(node, torso.send_goal_async(goal), 10.0)
     result = wait(node, handle.get_result_async(), 60.0).result
+    # Der Controller meldet nach der Trajektorienzeit Erfolg, der Torso kann in Isaac noch unterwegs
+    # sein (mit PALs 2000 N braucht er etwas länger). Bis zu 15 s auf die Zielhöhe warten.
     state.clear()
-    while 'torso_lift_joint' not in state:
-        rclpy.spin_once(node, timeout_sec=0.5)
-    print(f'Torso: Soll {TORSO:.2f} m | erreicht {state["torso_lift_joint"]:.3f} m | Code {result.error_code}')
+    end = node.get_clock().now().nanoseconds + 15 * 10**9
+    while abs(state.get('torso_lift_joint', 0.0) - TORSO) > 0.005 and node.get_clock().now().nanoseconds < end:
+        rclpy.spin_once(node, timeout_sec=0.2)
+    print(f'Torso: Soll {TORSO:.2f} m | erreicht {state.get("torso_lift_joint", float("nan")):.3f} m | '
+          f'Code {result.error_code}')
 
     # 2. Arme über MoveIt, nacheinander
     move = ActionClient(node, MoveGroup, '/move_action')
