@@ -4,7 +4,8 @@ moveit.launch.py und nav2_loopback.launch.py binden diese Datei mit festen Schal
 
 Launch-Argumente:
   hardware   mock (Standard): mock_components/GenericSystem und nav2_loopback_sim, Systemzeit.
-             isaac: Isaac Sim liefert /clock, /isaac_joint_states und den Scan. Der Controller
+             isaac: Isaac Sim liefert /clock, /isaac_joint_states und den Scan (/scan_raw,
+             scan_fov_filter.py macht daraus /scan ohne den eigenen Roboter). Der Controller
              Manager läuft hier mit JointStateTopicSystem und schickt /isaac_joint_commands.
              /odom und TF odom->base_footprint kommen vom virtual_base_driver (virtual_base:=true).
              Alle Knoten mit use_sim_time:=true.
@@ -182,6 +183,15 @@ def launch_setup(context):
         ))
     elif virtual_base:
         actions.append(LogInfo(msg='virtual_base:=true wird bei hardware:=mock ignoriert.'))
+
+    if hardware == 'isaac':
+        # Isaac veröffentlicht den 360°-Scan auf /scan_raw. Der Filter blendet den eigenen
+        # Roboter hinter dem Sensor aus und liefert /scan für slam_toolbox, Costmaps und RViz.
+        actions.append(Node(
+            package='tiago_pro_isaac',
+            executable='scan_fov_filter.py',
+            output='screen',
+        ))
 
     if moveit:
         actions.append(Node(

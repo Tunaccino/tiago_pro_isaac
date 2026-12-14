@@ -8,18 +8,21 @@ Voraussetzung (Bericht, Abschnitt 3):
   - Ground Plane angelegt (Create > Physics > Ground Plane), Prim /World/GroundPlane
 
 Schritte (alle wiederholbar, das Skript darf mehrfach laufen):
-  1. Antriebe mit PALs Verstärkungen aus dem MuJoCo-Modell (mj_tags.xacro), Kräfte aus der URDF
-  2. feste Wurzel virtual_root, damit virtual_x_joint zur Articulation gehört
-  3. Physik: Eigenkollisionen aus, Torso 10 000 N, Boden kollidiert nicht mit der Basis
-  4. Action Graph /IsaacTopicGraph: /clock, /isaac_joint_states, /isaac_joint_commands, /isaac_base_commands
-  5. Kopfkamera und /CameraGraph
-  6. Testraum mit Kisten (ROOM = False zum Weglassen)
-  7. Lidar Example_Rotary_2D an base_front_laser_link
+  1. drives   Antriebe mit PALs Verstärkungen aus dem MuJoCo-Modell (mj_tags.xacro), Kräfte aus der URDF
+  1b. mimic   Greifer-Kopplung (Mimic-Faktoren) in die Einheiten des USD umrechnen
+  2. root     feste Wurzel virtual_root, damit virtual_x_joint zur Articulation gehört
+  3. physics  Eigenkollisionen aus, Torso 10 000 N, Boden kollidiert nicht mit der Basis
+  4. graph    Action Graph /IsaacTopicGraph: /clock, /isaac_joint_states, /isaac_joint_commands, /isaac_base_commands
+  5. camera   Kopfkamera und /CameraGraph
+  6. room     Testraum mit Kisten (ROOM = False zum Weglassen)
+  7. lidar    Example_Rotary_2D an base_front_laser_link, Nahbereich freigeschaltet
 
 Danach speichern (Ctrl+S). Nach jedem Isaac-Start und Play einmal attach_scan_writer.py ausführen.
 
 Aufruf im Script Editor (Skripte vorher nach ~/isaac_work kopieren, das ist /data/isaac_work):
   exec(open("/data/isaac_work/setup_scene.py").read())
+Nur einzelne Schritte, z. B. auf einer schon eingerichteten Szene:
+  STEPS = ["mimic", "lidar"]; exec(open("/data/isaac_work/setup_scene.py").read())
 """
 import math
 import xml.etree.ElementTree as ET
@@ -33,6 +36,7 @@ from pxr import Gf, PhysxSchema, Usd, UsdGeom, UsdPhysics
 URDF = "/data/isaac_export/tiago_pro_virtual_base.urdf"
 ROBOT = "/tiago_pro_virtual_base"
 ROOM = True
+LIDAR_NEAR_M = 0.1  # Mindestreichweite des Lidars (PALs picoScan150: 0,05 m)
 
 stage = omni.usd.get_context().get_stage()
 DEG = math.pi / 180.0  # Isaac rechnet Winkelantriebe pro Grad
@@ -96,6 +100,30 @@ def set_drives():
             drive.CreateMaxForceAttr().Set(effort[name])
         count += 1
     print(f"1 Antriebe gesetzt: {count} Gelenke")
+
+
+def fix_mimic():
+    """Der URDF-Importer schreibt <mimic> als NewtonMimicAPI und übernimmt Faktor und Versatz
+    unverändert. Drehgelenke rechnet das USD aber in Grad: Der Greifer koppelt seine sichtbaren
+    Finger mit 8,28 rad/m an das Schiebegelenk, Isaac las 8,28 Grad/m, und die Finger drehten sich
+    nur um 0,58° statt 0,58 rad. Deshalb Faktor und Versatz aus der URDF neu setzen, umgerechnet in
+    die Einheiten des USD (Grad, Meter). Wiederholbar, weil immer von der URDF aus gerechnet wird."""
+    to_usd = {"revolute": 180.0 / math.pi, "continuous": 180.0 / math.pi, "prismatic": 1.0}
+    joints = {j.get("name"): j for j in ET.parse(URDF).getroot().findall("joint")}
+    count = 0
+    for prim in stage.Traverse():
+        joint = joints.get(prim.GetName())
+        if joint is None or joint.find("mimic") is None or not prim.HasAttribute("newton:mimicCoef1"):
+            continue
+        mimic = joint.find("mimic")
+        target, ref = to_usd[joint.get("type")], to_usd[joints[mimic.get("joint")].get("type")]
+        coef1 = float(mimic.get("multiplier", 1.0)) * target / ref
+        coef0 = float(mimic.get("offset", 0.0)) * target
+        prim.GetAttribute("newton:mimicCoef1").Set(coef1)
+        prim.GetAttribute("newton:mimicCoef0").Set(coef0)
+        count += 1
+        print(f"   {prim.GetName()}: {mimic.get('multiplier')} -> {coef1:.2f}")
+    print(f"1b Greifer-Kopplung: {count} Mimic-Gelenke in USD-Einheiten")
 
 
 # 2. Feste Wurzel ------------------------------------------------------------------------
@@ -280,8 +308,10 @@ def build_room():
 # 7. Lidar ---------------------------------------------------------------------------------
 def build_lidar():
     """Example_Rotary_2D statt eines SICK-Modells: Das picoScan-Modell lieferte in Isaac 6.2 nur
-    ~15 von 276 Strahlen (Bericht, Abschnitt 6.7). Isaac verwirft bei allen getesteten 2D-Lidars
-    Treffer im Nahbereich (hier unter ca. 1,2 m), daher sieht sich der Roboter auch nicht selbst."""
+    ~15 von 276 Strahlen (Bericht, Abschnitt 6.7).
+    Nahbereich: Example_Rotary_2D hat ab Werk nearRangeM = 1.0 und minDistBetweenEchosM = 0.4.
+    minDistBetweenEchosM muss <= nearRangeM sein, sonst greift eine kleinere Mindestreichweite nicht
+    (NVIDIA-Forum, Jan. 2024; GitHub isaac-sim/IsaacSim #738). Deshalb fehlte alles unter ca. 1,2 m."""
     from isaacsim.sensors.experimental.rtx import Lidar
 
     laser = find("base_front_laser_link")
@@ -299,15 +329,34 @@ def build_lidar():
     rate = float(next(a for a in lidar.GetAttributes() if a.GetName().endswith("scanRateBaseHz")).Get())
     # tickRate muss gleich scanRateBaseHz sein, sonst kommen nur Teilscans
     lidar.GetAttribute("omni:sensor:tickRate").Set(rate)
-    print("7 Lidar:", lidar.GetPath(), "| Drehrate", rate, "Hz")
+    near = []
+    for suffix, value in (("nearRangeM", LIDAR_NEAR_M), ("minDistBetweenEchosM", 0.0)):
+        attrs = [a for a in lidar.GetAttributes() if a.GetName().endswith(suffix)]
+        if not attrs:
+            print(f"   WARNUNG: kein Attribut auf {suffix}:",
+                  [a.GetName() for a in lidar.GetAttributes() if "Range" in a.GetName() or "Dist" in a.GetName()])
+        for attr in attrs:
+            near.append(f"{attr.GetName()} {attr.Get()} -> {value}")
+            attr.Set(value)
+    print("7 Lidar:", lidar.GetPath(), "| Drehrate", rate, "Hz |", "; ".join(near))
 
 
-set_drives()
-virtual_root = fix_root()
-fix_physics(virtual_root)
-build_topic_graph(virtual_root)
-build_camera()
-if ROOM:
+ALL_STEPS = ["drives", "mimic", "root", "physics", "graph", "camera", "room", "lidar"]
+steps = globals().pop("STEPS", None) or ALL_STEPS
+print("Schritte:", steps)
+if "drives" in steps:
+    set_drives()
+if "mimic" in steps:
+    fix_mimic()
+virtual_root = fix_root() if "root" in steps else stage.GetPrimAtPath(ROBOT + "/Geometry/virtual_root")
+if "physics" in steps:
+    fix_physics(virtual_root)
+if "graph" in steps:
+    build_topic_graph(virtual_root)
+if "camera" in steps:
+    build_camera()
+if "room" in steps and ROOM:
     build_room()
-build_lidar()
+if "lidar" in steps:
+    build_lidar()
 print("Fertig. Jetzt Ctrl+S, dann Play und attach_scan_writer.py ausführen.")

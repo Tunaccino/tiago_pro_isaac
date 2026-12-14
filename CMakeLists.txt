@@ -8,8 +8,10 @@ install(DIRECTORY config launch urdf
 
 install(PROGRAMS
   scripts/export_urdf.py
+  scripts/home_pose.py
   scripts/moveit_goal_test.py
   scripts/nav2_goal_test.py
+  scripts/scan_fov_filter.py
   scripts/virtual_base_driver.py
   DESTINATION lib/${PROJECT_NAME})
 
