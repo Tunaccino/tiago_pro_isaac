@@ -15,7 +15,7 @@ Schritte (alle wiederholbar, das Skript darf mehrfach laufen):
   4. graph    Action Graph /IsaacTopicGraph: /clock, /isaac_joint_states, /isaac_joint_commands, /isaac_base_commands
   5. camera   Kopfkamera und /CameraGraph
   6. room     Testraum mit Kisten (ROOM = False zum Weglassen)
-  7. lidar    Example_Rotary_2D an base_front_laser_link, Nahbereich freigeschaltet
+  7. lidar    Example_Rotary_2D an base_front_laser_link und base_rear_laser_link, Nahbereich freigeschaltet
 
 Danach speichern (Ctrl+S). Nach jedem Isaac-Start und Play einmal attach_scan_writer.py ausführen.
 
@@ -37,6 +37,8 @@ URDF = "/data/isaac_export/tiago_pro_virtual_base.urdf"
 ROBOT = "/tiago_pro_virtual_base"
 ROOM = True
 LIDAR_NEAR_M = 0.1  # Mindestreichweite des Lidars (PALs picoScan150: 0,05 m)
+# Laser-Frame aus PALs URDF -> Name des Sensor-Prims darunter. PAL hat zwei Laser, diagonal an den Ecken.
+LIDARS = {"base_front_laser_link": "front_lidar_2d", "base_rear_laser_link": "rear_lidar_2d"}
 
 stage = omni.usd.get_context().get_stage()
 DEG = math.pi / 180.0  # Isaac rechnet Winkelantriebe pro Grad
@@ -308,37 +310,39 @@ def build_room():
 # 7. Lidar ---------------------------------------------------------------------------------
 def build_lidar():
     """Example_Rotary_2D statt eines SICK-Modells: Das picoScan-Modell lieferte in Isaac 6.2 nur
-    ~15 von 276 Strahlen (Bericht, Abschnitt 6.7).
+    ~15 von 276 Strahlen (Bericht, Abschnitt 6.7). Je ein Sensor an PALs beiden Laser-Frames.
     Nahbereich: Example_Rotary_2D hat ab Werk nearRangeM = 1.0 und minDistBetweenEchosM = 0.4.
     minDistBetweenEchosM muss <= nearRangeM sein, sonst greift eine kleinere Mindestreichweite nicht
     (NVIDIA-Forum, Jan. 2024; GitHub isaac-sim/IsaacSim #738). Deshalb fehlte alles unter ca. 1,2 m."""
     from isaacsim.sensors.experimental.rtx import Lidar
 
-    laser = find("base_front_laser_link")
-    lidar_path = str(laser.GetPath()) + "/front_lidar_2d"
-    # Gehäuse-Mesh von PALs Laser umschließt den Sensorursprung
-    for prim in Usd.PrimRange(laser):
-        if prim != laser and prim.IsA(UsdGeom.Imageable) and not str(prim.GetPath()).startswith(lidar_path):
-            UsdGeom.Imageable(prim).MakeInvisible()
-    pico = stage.GetPrimAtPath(str(laser.GetPath()) + "/front_lidar")
-    if pico.IsValid():
-        pico.SetActive(False)
-    if not stage.GetPrimAtPath(lidar_path).IsValid():
-        Lidar.create(path=lidar_path, config="Example_Rotary_2D", tick_rate=10.0)
-    lidar = next(p for p in Usd.PrimRange(stage.GetPrimAtPath(lidar_path)) if p.GetTypeName() == "OmniLidar")
-    rate = float(next(a for a in lidar.GetAttributes() if a.GetName().endswith("scanRateBaseHz")).Get())
-    # tickRate muss gleich scanRateBaseHz sein, sonst kommen nur Teilscans
-    lidar.GetAttribute("omni:sensor:tickRate").Set(rate)
-    near = []
-    for suffix, value in (("nearRangeM", LIDAR_NEAR_M), ("minDistBetweenEchosM", 0.0)):
-        attrs = [a for a in lidar.GetAttributes() if a.GetName().endswith(suffix)]
-        if not attrs:
-            print(f"   WARNUNG: kein Attribut auf {suffix}:",
-                  [a.GetName() for a in lidar.GetAttributes() if "Range" in a.GetName() or "Dist" in a.GetName()])
-        for attr in attrs:
-            near.append(f"{attr.GetName()} {attr.Get()} -> {value}")
-            attr.Set(value)
-    print("7 Lidar:", lidar.GetPath(), "| Drehrate", rate, "Hz |", "; ".join(near))
+    for link_name, sensor_name in LIDARS.items():
+        laser = find(link_name)
+        lidar_path = str(laser.GetPath()) + "/" + sensor_name
+        # Gehäuse-Mesh von PALs Laser umschließt den Sensorursprung
+        for prim in Usd.PrimRange(laser):
+            if prim != laser and prim.IsA(UsdGeom.Imageable) and not str(prim.GetPath()).startswith(lidar_path):
+                UsdGeom.Imageable(prim).MakeInvisible()
+        # picoScan-Versuch vom 11.12. (front_lidar), falls vorhanden
+        pico = stage.GetPrimAtPath(lidar_path.replace("_2d", ""))
+        if pico.IsValid():
+            pico.SetActive(False)
+        if not stage.GetPrimAtPath(lidar_path).IsValid():
+            Lidar.create(path=lidar_path, config="Example_Rotary_2D", tick_rate=10.0)
+        lidar = next(p for p in Usd.PrimRange(stage.GetPrimAtPath(lidar_path)) if p.GetTypeName() == "OmniLidar")
+        rate = float(next(a for a in lidar.GetAttributes() if a.GetName().endswith("scanRateBaseHz")).Get())
+        # tickRate muss gleich scanRateBaseHz sein, sonst kommen nur Teilscans
+        lidar.GetAttribute("omni:sensor:tickRate").Set(rate)
+        near = []
+        for suffix, value in (("nearRangeM", LIDAR_NEAR_M), ("minDistBetweenEchosM", 0.0)):
+            attrs = [a for a in lidar.GetAttributes() if a.GetName().endswith(suffix)]
+            if not attrs:
+                print(f"   WARNUNG: kein Attribut auf {suffix}:",
+                      [a.GetName() for a in lidar.GetAttributes() if "Range" in a.GetName() or "Dist" in a.GetName()])
+            for attr in attrs:
+                near.append(f"{attr.GetName().split(':')[-1]} {attr.Get():.2f} -> {value}")
+                attr.Set(value)
+        print(f"7 Lidar {sensor_name}:", lidar.GetPath(), "| Drehrate", rate, "Hz |", "; ".join(near))
 
 
 ALL_STEPS = ["drives", "mimic", "root", "physics", "graph", "camera", "room", "lidar"]

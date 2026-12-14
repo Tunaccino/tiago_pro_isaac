@@ -12,6 +12,7 @@ install(PROGRAMS
   scripts/moveit_goal_test.py
   scripts/nav2_goal_test.py
   scripts/scan_fov_filter.py
+  scripts/scan_merger.py
   scripts/virtual_base_driver.py
   DESTINATION lib/${PROJECT_NAME})
 

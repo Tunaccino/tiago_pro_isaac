@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Blendet den eigenen Roboter aus dem Isaac-Scan aus: /scan_raw -> /scan.
+"""Blendet den eigenen Roboter aus dem Isaac-Scan aus: scan_raw -> scan (Namen per Remapping).
+
+bringup.launch.py startet ihn zweimal: /scan_raw -> /scan_front und /scan_rear_raw -> /scan_rear.
+scan_merger.py macht daraus den 360°-Scan /scan.
 
 Isaacs Lidar (Example_Rotary_2D) scannt 360°. Hinter dem Sensor trifft es die eigene Basis:
 Bei frei stehendem Roboter lagen alle Treffer unter 1 m bei |Winkel| >= 120° (14.12.2026,

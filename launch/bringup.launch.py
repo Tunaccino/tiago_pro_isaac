@@ -4,8 +4,9 @@ moveit.launch.py und nav2_loopback.launch.py binden diese Datei mit festen Schal
 
 Launch-Argumente:
   hardware   mock (Standard): mock_components/GenericSystem und nav2_loopback_sim, Systemzeit.
-             isaac: Isaac Sim liefert /clock, /isaac_joint_states und den Scan (/scan_raw,
-             scan_fov_filter.py macht daraus /scan ohne den eigenen Roboter). Der Controller
+             isaac: Isaac Sim liefert /clock, /isaac_joint_states und die Rohscans beider Laser
+             (/scan_raw, /scan_rear_raw). scan_fov_filter.py blendet je den eigenen Roboter aus,
+             scan_merger.py macht daraus den 360°-Scan /scan. Der Controller
              Manager läuft hier mit JointStateTopicSystem und schickt /isaac_joint_commands.
              /odom und TF odom->base_footprint kommen vom virtual_base_driver (virtual_base:=true).
              Alle Knoten mit use_sim_time:=true.
@@ -185,11 +186,20 @@ def launch_setup(context):
         actions.append(LogInfo(msg='virtual_base:=true wird bei hardware:=mock ignoriert.'))
 
     if hardware == 'isaac':
-        # Isaac veröffentlicht den 360°-Scan auf /scan_raw. Der Filter blendet den eigenen
-        # Roboter hinter dem Sensor aus und liefert /scan für slam_toolbox, Costmaps und RViz.
+        # Isaac veröffentlicht die 360°-Rohscans beider Laser (/scan_raw vorn, /scan_rear_raw hinten).
+        # Je ein Filter blendet den eigenen Roboter hinter dem Sensor aus, der Merger macht daraus
+        # einen 360°-Scan /scan für slam_toolbox, Costmaps, collision_monitor und RViz.
+        for side, raw in (('front', 'scan_raw'), ('rear', 'scan_rear_raw')):
+            actions.append(Node(
+                package='tiago_pro_isaac',
+                executable='scan_fov_filter.py',
+                name=f'scan_fov_filter_{side}',
+                output='screen',
+                remappings=[('scan_raw', raw), ('scan', f'scan_{side}')],
+            ))
         actions.append(Node(
             package='tiago_pro_isaac',
-            executable='scan_fov_filter.py',
+            executable='scan_merger.py',
             output='screen',
         ))
 

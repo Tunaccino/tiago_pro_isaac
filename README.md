@@ -14,8 +14,7 @@ PAL publishes the TIAGo Pro packages for Humble only. This package builds them f
 - Locally (without Isaac), MoveIt with mock hardware and Nav2 with `nav2_loopback_sim` run together and are tested by script.
 - Tested in Isaac Sim 6.2 (2026-12-11): arms with MoveIt, torso, head, head camera (RGB and depth), holonomic base, Nav2 with SLAM and lidar.
   Setup, reproduction steps, findings and open points: [docs/isaac_lab_2026-12-11.md](docs/isaac_lab_2026-12-11.md) (in German).
-- Fixed on 2026-12-14: the gripper fingers now follow the controller (Isaac read the URDF mimic factors in degrees instead of radians), the lidar sees down to 0.1 m (default `nearRangeM` and `minDistBetweenEchosM` of the sensor model), and `scan_fov_filter.py` removes the robot's own body from the 360° scan.
-- Still open: the rear lidar is not simulated yet.
+- Fixed on 2026-12-14: the gripper fingers now follow the controller (Isaac read the URDF mimic factors in degrees instead of radians), the lidar sees down to 0.1 m (default `nearRangeM` and `minDistBetweenEchosM` of the sensor model), and `scan_fov_filter.py` removes the robot's own body from the 360° scans. Like PAL's robot, it has two lidars (front right, rear left corner); `scan_merger.py` combines them into one 360° `/scan`.
 
 ## Prerequisites
 - Ubuntu 24.04, [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)
@@ -93,13 +92,14 @@ The following documents are in German:
 | `launch/moveit.launch.py`, `launch/nav2_loopback.launch.py` | Wrappers around `bringup.launch.py` with fixed switches |
 | `urdf/tiago_pro_mock.ros2_control.xacro` | Mock hardware (`mock_components/GenericSystem`), initial pose = PAL's `home` |
 | `config/controllers.yaml` | `joint_state_broadcaster`, 6 `JointTrajectoryController`s with the names from `tiago_pro_moveit_config` |
-| `scripts/isaac/` | Isaac Script Editor: `setup_scene.py` (sets up the scene), `attach_scan_writer.py` (`/scan_raw`, once per session after Play) |
+| `scripts/isaac/` | Isaac Script Editor: `setup_scene.py` (sets up the scene), `attach_scan_writer.py` (`/scan_raw`, `/scan_rear_raw`, once per session after Play) |
 | `docker/` | ROS image, Fast DDS profile (UDP between containers), `ros_env.sh` |
 | `config/nav2_params.yaml` | Jazzy's Nav2 reference with PAL's values (footprint, limits), MPPI with `Omni`, loopback simulator |
 | `config/tiago_pro.rviz` | Map, costmaps, path, scan, robot, MotionPlanning, camera image (off) |
 | `scripts/export_urdf.py` | Standalone URDF with meshes for Isaac's URDF importer |
 | `scripts/home_pose.py` | Torso to 0.15 m and both arms to PAL's home pose (before driving) |
-| `scripts/scan_fov_filter.py` | `/scan_raw` (Isaac, 360°) → `/scan` without the robot's own body (±115°) |
+| `scripts/scan_fov_filter.py` | Raw scan from Isaac (360°) → scan without the robot's own body (±115°), one per lidar |
+| `scripts/scan_merger.py` | `/scan_front` + `/scan_rear` → one 360° `/scan` in `virtual_base_laser_link` |
 | `scripts/checks/` | Gripper and scan checks for Isaac |
 | `scripts/virtual_base_driver.py` | `/cmd_vel` → joint velocities in the world frame, `/joint_states` → `/odom` and TF |
 | `scripts/setup_workspace.sh` | Sets up the workspace |
